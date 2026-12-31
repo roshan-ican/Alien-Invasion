@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Alien Invasion 3D — Earth · Moon · Mars</title>
+    <meta
+      name="description"
+      content="Futuristic 3D Solar System space combat game: fly from Earth to Lunar Station Checkpoint and defend Ares-1 Mars Colony from towering Alien Tripods."
+    />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230b0f17'/%3E%3Cpath d='M32 8 L44 50 L32 42 L20 50 Z' fill='%23e62636'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="game-canvas" aria-label="Alien Invasion 3D viewport"></canvas>
+
+      <!-- Impact / Damage / Boost Screen Vignette -->
+      <div id="screen-fx" class="screen-fx" aria-hidden="true"></div>
+
+      <!-- In-Flight HUD (Hidden on Title) -->
+      <div id="hud-flight" class="hud-layer hidden">
+        <!-- Top-Center Transit or Mars Defense Status -->
+        <header class="hud-top">
+          <div id="hud-transit-bar" class="transit-bar">
+            <div class="transit-labels">
+              <span id="transit-node-earth" class="node active">EARTH</span>
+              <span id="transit-node-moon" class="node">MOON STATION</span>
+              <span id="transit-node-mars" class="node">MARS</span>
+            </div>
+            <div class="transit-track">
+              <div id="transit-fill" class="transit-fill"></div>
+              <div id="transit-ship-dot" class="transit-ship-dot"></div>
+              <div class="transit-mid-tick"></div>
+            </div>
+            <div class="transit-meta">
+              <span id="transit-stage-label">LEO DEPARTURE</span>
+              <span id="transit-distance">384,400 KM</span>
+            </div>
+          </div>
+
+          <div id="hud-mars-bar" class="mars-bar hidden">
+            <div class="mars-colony-block">
+              <div class="bar-head">
+                <span class="bar-label">ARES-1 MARS STATION</span>
+                <span id="mars-colony-pct" class="bar-val">100%</span>
+              </div>
+              <div class="bar-track bar-track-wide">
+                <div id="mars-colony-fill" class="bar-fill fill-cyan"></div>
+              </div>
+            </div>
+            <div id="mars-wave-block" class="mars-wave-block">
+              <span id="mars-wave-label" class="wave-title">WAVE 1 / 3</span>
+              <div id="boss-optics-row" class="boss-optics hidden">
+                <span class="optics-label">DREADNOUGHT</span>
+                <div id="boss-hp-track" class="bar-track bar-track-boss">
+                  <div id="boss-hp-fill" class="bar-fill fill-crimson"></div>
+                </div>
+                <div class="optic-dots">
+                  <span id="optic-dot-0" class="optic-dot active"></span>
+                  <span id="optic-dot-1" class="optic-dot active"></span>
+                  <span id="optic-dot-2" class="optic-dot active"></span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <!-- Top-Right Utility & Comms Strip -->
+        <aside class="hud-top-right">
+          <div class="hud-controls-mini">
+            <button id="btn-mute" class="icon-btn" type="button" title="Toggle Sound (M)">SFX ON</button>
+            <button id="btn-pause" class="icon-btn" type="button" title="Pause (P / Esc)">PAUSE</button>
+          </div>
+          <div id="comms-banner" class="comms-banner hidden" role="status" aria-live="polite">
+            <span class="comms-tag" id="comms-sender">FLIGHT CONTROL</span>
+            <p id="comms-text"></p>
+          </div>
+        </aside>
+
+        <!-- Dynamic Aim Reticle -->
+        <div id="reticle" class="reticle" aria-hidden="true">
+          <div class="reticle-ring"></div>
+          <div class="reticle-lock"></div>
+          <div class="reticle-hit"></div>
+          <div class="reticle-dot"></div>
+        </div>
+
+        <!-- Bottom-Left Ship Vitals -->
+        <section class="hud-bottom-left" aria-label="Ship telemetry">
+          <div id="shield-row" class="vital-row hidden">
+            <div class="bar-head">
+              <span class="bar-label">AEGIS SHIELD</span>
+              <span id="shield-val" class="bar-val">50</span>
+            </div>
+            <div class="bar-track">
+              <div id="shield-fill" class="bar-fill fill-cyan"></div>
+            </div>
+          </div>
+          <div class="vital-row">
+            <div class="bar-head">
+              <span class="bar-label">HULL</span>
+              <span id="hull-val" class="bar-val">100%</span>
+            </div>
+            <div class="bar-track">
+              <div id="hull-fill" class="bar-fill fill-white"></div>
+            </div>
+          </div>
+          <div class="vital-row">
+            <div class="bar-head">
+              <span class="bar-label">FUEL</span>
+              <span id="fuel-val" class="bar-val">100%</span>
+            </div>
+            <div class="bar-track">
+              <div id="fuel-fill" class="bar-fill fill-amber"></div>
+            </div>
+          </div>
+          <div id="fuel-alert" class="fuel-alert hidden">LOW FUEL — SEEK ORBITAL RING</div>
+        </section>
+
+        <!-- Bottom-Right Propulsion & Slipstream -->
+        <section class="hud-bottom-right" aria-label="Propulsion status">
+          <div class="slipstream-head">
+            <div>
+              <div class="bar-label">SLIPSTREAM</div>
+              <div id="slipstream-tier" class="slip-tier">NOMINAL</div>
+            </div>
+            <div id="slipstream-mult" class="slip-mult">1.00×</div>
+          </div>
+          <div class="bar-track">
+            <div id="slipstream-fill" class="bar-fill fill-cyan"></div>
+          </div>
+          <div class="flight-badges">
+            <span id="badge-boost" class="flight-badge">SHIFT BOOST</span>
+            <span id="badge-roll" class="flight-badge ready">Q/E ROLL READY</span>
+          </div>
+        </section>
+
+        <!-- Fade-out Controls Hint -->
+        <div id="controls-hint" class="controls-hint hidden">
+          <span><strong>A/D</strong> or <strong>←/→</strong> Bank</span>
+          <span><strong>W/S</strong> or <strong>↑/↓</strong> Pitch</span>
+          <span><strong>SPACE</strong> Fire</span>
+          <span><strong>SHIFT</strong> Boost</span>
+          <span><strong>Q/E</strong> Barrel Roll</span>
+        </div>
+      </div>
+
+      <!-- Title Overlay (Solar System View) -->
+      <main id="overlay-title" class="overlay overlay-title">
+        <div class="title-card">
+          <div class="eyebrow">SOLAR DEFENSE CORPS // REBORN IN 3D</div>
+          <h1>ALIEN INVASION</h1>
+          <p class="subtitle">
+            Launch from Earth orbit, ride the Slipstream through the cislunar asteroid belt to
+            <strong>Lunar Station</strong>, and intercept towering <strong>Alien Tripods</strong> besieging
+            <strong>Ares-1 Mars Colony</strong>.
+          </p>
+
+          <div class="livery-section">
+            <div class="section-row">
+              <span class="section-label">STARFIGHTER LIVERY</span>
+              <span id="title-livery-name" class="section-value">OBSIDIAN CRIMSON</span>
+            </div>
+            <div id="title-livery-swatches" class="livery-swatches" role="radiogroup" aria-label="Starfighter color"></div>
+          </div>
+
+          <div class="quality-section">
+            <div class="section-row">
+              <span class="section-label">GRAPHICS PRESET</span>
+              <span class="section-hint">Optimized for 60 FPS on MacBook Air</span>
+            </div>
+            <div id="title-quality-group" class="segmented-group" role="radiogroup" aria-label="Graphics quality">
+              <button type="button" class="seg-btn" data-quality="low">LOW</button>
+              <button type="button" class="seg-btn active" data-quality="balanced">BALANCED</button>
+              <button type="button" class="seg-btn" data-quality="high">HIGH</button>
+            </div>
+          </div>
+
+          <div class="title-actions">
+            <button id="btn-launch" type="button" class="btn-primary">LAUNCH FROM EARTH</button>
+            <button id="btn-skip-mars" type="button" class="btn-secondary hidden">RESUME AT MOON CHECKPOINT</button>
+          </div>
+
+          <div class="title-footer">
+            <span>WASD / Arrows · Bank &amp; Pitch</span>
+            <span>SPACE / Click · Plasma Cannons</span>
+            <span>SHIFT · Boost</span>
+            <span>Q/E · Barrel Roll</span>
+            <span>F3 · Perf</span>
+          </div>
+        </div>
+      </main>
+
+      <!-- Moon Station Checkpoint Overlay -->
+      <section id="overlay-moon" class="overlay overlay-right hidden" aria-label="Lunar Station Checkpoint">
+        <div class="panel-card">
+          <div class="panel-header">
+            <div class="status-check">✓</div>
+            <div>
+              <div class="eyebrow">CHECKPOINT SAVED</div>
+              <h2>LUNAR STATION ALPHA</h2>
+            </div>
+          </div>
+
+          <div class="station-stats">
+            <div class="stat-box">
+              <span class="stat-label">HULL REPAIRED</span>
+              <span class="stat-value">100%</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">FUEL REFILLED</span>
+              <span class="stat-value">100%</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">TRANSIT TIME</span>
+              <span id="moon-transit-time" class="stat-value">00:52</span>
+            </div>
+          </div>
+
+          <div class="distress-box">
+            <span class="distress-title">▲ ARES-1 MARS COLONY DISTRESS SIGNAL</span>
+            <p>Massive Alien Tripod signatures breaching Martian orbit. Select an orbital upgrade and intercept immediately.</p>
+          </div>
+
+          <div class="upgrade-list" id="upgrade-list">
+            <button type="button" class="upgrade-card selected" data-upgrade="overcharge">
+              <div class="upgrade-key">1</div>
+              <div class="upgrade-body">
+                <div class="upgrade-name">TWIN LANCE OVERCHARGE</div>
+                <div class="upgrade-desc">+40% fire rate and +25% plasma damage against Tripod optics</div>
+              </div>
+            </button>
+            <button type="button" class="upgrade-card" data-upgrade="fuel">
+              <div class="upgrade-key">2</div>
+              <div class="upgrade-body">
+                <div class="upgrade-name">EXPANDED FUEL CELLS</div>
+                <div class="upgrade-desc">140 max fuel, -20% boost burn, +42 fuel per Orbital Ring</div>
+              </div>
+            </button>
+            <button type="button" class="upgrade-card" data-upgrade="shield">
+              <div class="upgrade-key">3</div>
+              <div class="upgrade-body">
+                <div class="upgrade-name">AEGIS DEFLECTOR SHIELD</div>
+                <div class="upgrade-desc">Rechargeable 50 HP shield that halves Slipstream loss on impact</div>
+              </div>
+            </button>
+          </div>
+
+          <div class="livery-section compact">
+            <div class="section-row">
+              <span class="section-label">JET COLOR</span>
+              <span id="moon-livery-name" class="section-value">OBSIDIAN CRIMSON</span>
+            </div>
+            <div id="moon-livery-swatches" class="livery-swatches"></div>
+          </div>
+
+          <button id="btn-undock-mars" type="button" class="btn-primary full-width">
+            UNDOCK &amp; LAUNCH TO MARS [ENTER]
+          </button>
+        </div>
+      </section>
+
+      <!-- Pause Overlay -->
+      <section id="overlay-pause" class="overlay hidden" aria-label="Game Paused">
+        <div class="panel-card compact-panel">
+          <div class="eyebrow">SIMULATION SUSPENDED</div>
+          <h2>FLIGHT PAUSED</h2>
+
+          <div class="livery-section">
+            <div class="section-row">
+              <span class="section-label">JET COLOR</span>
+              <span id="pause-livery-name" class="section-value">OBSIDIAN CRIMSON</span>
+            </div>
+            <div id="pause-livery-swatches" class="livery-swatches"></div>
+          </div>
+
+          <div class="quality-section">
+            <div class="section-row">
+              <span class="section-label">GRAPHICS PRESET</span>
+            </div>
+            <div id="pause-quality-group" class="segmented-group">
+              <button type="button" class="seg-btn" data-quality="low">LOW</button>
+              <button type="button" class="seg-btn active" data-quality="balanced">BALANCED</button>
+              <button type="button" class="seg-btn" data-quality="high">HIGH</button>
+            </div>
+          </div>
+
+          <label class="toggle-row">
+            <span>Invert Pitch (W/S &amp; ↑/↓)</span>
+            <input id="toggle-invert-y" type="checkbox" />
+          </label>
+
+          <div class="panel-actions">
+            <button id="btn-resume" type="button" class="btn-primary full-width">RESUME FLIGHT</button>
+            <button id="btn-pause-checkpoint" type="button" class="btn-secondary full-width hidden">
+              RESTART AT MOON CHECKPOINT
+            </button>
+            <button id="btn-pause-title" type="button" class="btn-ghost full-width">RETURN TO SOLAR SYSTEM</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- End Screen (Victory / Game Over) -->
+      <section id="overlay-end" class="overlay hidden" aria-label="Mission Result">
+        <div class="panel-card">
+          <div id="end-eyebrow" class="eyebrow">MISSION COMPLETE</div>
+          <h2 id="end-title">MARS SAVED</h2>
+          <p id="end-summary" class="subtitle"></p>
+
+          <div class="station-stats">
+            <div class="stat-box">
+              <span class="stat-label">EARTH → MOON</span>
+              <span id="end-moon-time" class="stat-value">--:--</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">PEAK SLIPSTREAM</span>
+              <span id="end-peak-slip" class="stat-value">1.00×</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">SCORE</span>
+              <span id="end-score" class="stat-value">0</span>
+            </div>
+          </div>
+
+          <div class="panel-actions">
+            <button id="btn-retry-checkpoint" type="button" class="btn-primary full-width hidden">
+              RESPAWN AT MOON CHECKPOINT [R]
+            </button>
+            <button id="btn-play-again" type="button" class="btn-primary full-width">
+              LAUNCH NEW MISSION
+            </button>
+            <button id="btn-end-title" type="button" class="btn-ghost full-width">
+              SOLAR SYSTEM OVERVIEW
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Performance Telemetry Overlay (Toggle F3 or ?perf=1) -->
+      <aside id="perf-overlay" class="perf-overlay hidden" aria-label="Performance Telemetry"></aside>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
